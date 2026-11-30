@@ -42,8 +42,20 @@ def get_current_data(date_format='%Y%m%d'):
     return data
 
 
-def get_previous_data(date_format='%Y%m%d', previous_date='20170726'):
+def get_date_days_ago(days, date_format='%Y%m%d'):
+    # Compute the date corresponding to a given number of days before today
+
+    today = datetime.datetime.strptime(time.strftime(date_format), date_format)
+    date_days_ago = today - datetime.timedelta(days)
+
+    return date_days_ago.strftime(date_format)
+
+
+def get_previous_data(date_format='%Y%m%d', previous_date=None):
     # Retrieve previous data
+
+    if previous_date is None:
+        previous_date = get_date_days_ago(48, date_format)
 
     previous_json_filename = previous_date + get_json_filename_suffixe()
     previous_data = steamspypi.load(get_data_path() + previous_json_filename)
@@ -82,18 +94,8 @@ def get_new_releases(data, previous_data, verbose=False):
 def prepare_display(database, dict_parameters):
     # Read parameters from dictionary
     feature_title = dict_parameters['feature_title']
-
-    _ = dict_parameters['xtitle']
     feature_name = dict_parameters['feature_name']
-
-    _ = dict_parameters['upper_bound']
     transform = dict_parameters['transform']
-
-    _ = dict_parameters['bin_list']
-
-    _ = dict_parameters['major_tick_value']
-
-    _ = dict_parameters['minor_tick_value']
 
     x = []
     dico = {}
@@ -219,9 +221,7 @@ def display_sales(x, dict_parameters, title_suffixe, no_display_available):
     # Read parameters from dictionary
     feature_title = dict_parameters['feature_title']
     xtitle = dict_parameters['xtitle']
-    _ = dict_parameters['feature_name']
     upper_bound = dict_parameters['upper_bound']
-    _ = dict_parameters['transform']
     bin_list = dict_parameters['bin_list']
     major_tick_value = dict_parameters['major_tick_value']
     minor_tick_value = dict_parameters['minor_tick_value']
@@ -271,7 +271,9 @@ def main(no_display_available=False):
     data = get_current_data(date_format)
 
     if only_use_recent_releases:
-        previous_date = '20170726'
+        # Consider games released during the past few weeks
+        time_window_in_days = 48
+        previous_date = get_date_days_ago(time_window_in_days, date_format)
         previous_data, delta = get_previous_data(date_format, previous_date)
 
         added_data = get_new_releases(data, previous_data)
