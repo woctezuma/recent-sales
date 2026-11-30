@@ -316,15 +316,17 @@ def display_ranking(revenue_D, delta_in_days, num_ranks_to_show=15):
             print("Missing data for " + app_id)
 
 
-def main(chosen_date='20180101'):
+def main(chosen_date=None):
     import datetime
+
+    date_format = "%Y%m%d"
+    if chosen_date is None:
+        chosen_date = datetime.datetime.now().strftime(date_format)
 
     dict_filename = "dict_appid.txt"
 
     # noinspection PyPep8Naming
     D = create_appid_dictionary(dict_filename)
-
-    date_format = "%Y%m%d"
 
     # We consider all the games released on a time window of 30 days
     time_window_duration = 90
