@@ -46,6 +46,14 @@ Use `--window-days 0` to include the whole catalog. Available features are `Reve
 
 Snapshots are read from `data/` by default. Use `--data-dir` to select another directory and `--date YYYYMMDD` to process a specific current snapshot. Run `python main.py --help` for all options.
 
+For release-week sales and revenue rankings, run:
+
+```bash
+python list_daily_releases.py --window-days 30 --sales-lag 7 --num-ranks 20
+```
+
+The analysis CLI also accepts `--date YYYYMMDD`, `--data-dir`, and `--dict-filename` to configure the analysis date, snapshot directory, and appID cache path. Run `python list_daily_releases.py --help` for all options.
+
 Examples of input data, downloaded from beginning of October to end of December 2017, is available [in this repository](https://github.com/woctezuma/recent-sales-data).
 
 Output includes distribution of:
