@@ -21,6 +21,7 @@ recent-sales-analysis = "list_daily_releases:cli"
 
 [tool.setuptools]
 py-modules = [
+    "cli_utils",
     "list_daily_releases",
     "main",
     "release_analysis",
