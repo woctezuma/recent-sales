@@ -1,4 +1,6 @@
+import ast
 import datetime
+import json
 import pathlib
 import time
 
@@ -13,6 +15,81 @@ def get_data_path(data_dir="data"):
 
 def get_json_filename_suffixe():
     return "_steamspy.json"
+
+
+def load_json_data(json_filename, data_path="data/"):
+    if not json_filename.endswith(".json"):
+        json_filename += get_json_filename_suffixe()
+
+    data_filename = pathlib.Path(data_path) / json_filename
+    try:
+        with data_filename.open(encoding="utf8") as in_json_file:
+            data = json.load(in_json_file)
+    except FileNotFoundError:
+        print("File not found:\t" + str(data_filename))
+        data = {}
+
+    return data
+
+
+def list_files(folder_path):
+    return [f.parts[-1] for f in pathlib.Path(folder_path).glob("*.json")]
+
+
+def get_mid_of_interval(interval_as_str):
+    interval_as_str_formatted = [
+        s.replace(",", "") for s in interval_as_str.split("..")
+    ]
+    lower_bound = float(interval_as_str_formatted[0])
+    upper_bound = float(interval_as_str_formatted[1])
+    return (lower_bound + upper_bound) / 2
+
+
+def create_appid_dictionary(dict_filename, data_path="data/"):
+    try:
+        with open(dict_filename, encoding="utf8") as infile:
+            lines = infile.readlines()
+            D = ast.literal_eval(lines[1])
+    except FileNotFoundError:
+        sorted_files = sorted(list_files(data_path))
+        D = {}
+        encountered_app_id_so_far = []
+
+        for data_filename in sorted_files:
+            print(data_filename)
+            release_day = data_filename.split("_")[0]
+            data = load_json_data(data_filename, data_path)
+            added_appids = set(data.keys()) - set(encountered_app_id_so_far)
+
+            num_games = len(added_appids)
+            print("#games = %d" % num_games)
+
+            for appid in added_appids:
+                encountered_app_id_so_far.append(appid)
+                num_owners_value = data[appid]["owners"]
+                try:
+                    num_owners = float(num_owners_value)
+                except ValueError:
+                    num_owners = get_mid_of_interval(num_owners_value)
+
+                try:
+                    price_in_cents = int(data[appid]["price"])
+                except TypeError:
+                    print(data[appid]["name"] + " has no set price.")
+                    continue
+
+                game_name = data[appid]["name"]
+                D[appid] = [release_day, num_owners, price_in_cents, game_name]
+
+        leading_comment = (
+            "# Dictionary with key=appid and "
+            "value=list of release day, #owners, price in cents, game name"
+        )
+        with open(dict_filename, "w", encoding="utf8") as outfile:
+            print(leading_comment, file=outfile)
+            print(D, file=outfile)
+
+    return D
 
 
 def get_current_data(date_format="%Y%m%d", data_dir="data", current_date=None):
