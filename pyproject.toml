@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "recent-sales"
+version = "0.1.0"
+description = "Data visualization and release-week analysis for Steam games"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    {name = "Wok"},
+]
+dynamic = ["dependencies"]
+
+[project.scripts]
+recent-sales = "main:cli"
+recent-sales-analysis = "list_daily_releases:cli"
+
+[tool.setuptools]
+py-modules = [
+    "list_daily_releases",
+    "main",
+    "release_analysis",
+    "release_reporting",
+    "snapshots",
+    "visualization",
+]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

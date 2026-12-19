@@ -12,12 +12,12 @@ Release-week snapshot loading lives in [`snapshots.py`](snapshots.py), calculati
 
 ## Requirements
 
--   Install the latest version of [Python 3.X](https://www.python.org/downloads/).
+-   Install [Python 3.11 or later](https://www.python.org/downloads/).
 
--   Install the required packages:
+-   Install the project and its dependencies:
 
 ```bash
-pip install -r requirements.txt
+python -m pip install .
 ```
 
 -   Download SteamSpy's data **everyday** for while. To do so, set up an automated task to run the following daily:
@@ -33,26 +33,28 @@ steamspypi.load()
 Run the default revenue histogram for games added during the past 48 days:
 
 ```bash
-python main.py
+recent-sales
 ```
 
 Select the time window and feature, and save the histogram instead of displaying it:
 
 ```bash
-python main.py --window-days 30 --feature Price --output price.png
+recent-sales --window-days 30 --feature Price --output price.png
 ```
 
 Use `--window-days 0` to include the whole catalog. Available features are `Revenue`, `Price`, `Steam Score`, `#players`, `Average playtime`, and `Cumulated playtime`.
 
-Snapshots are read from `data/` by default. Use `--data-dir` to select another directory and `--date YYYYMMDD` to process a specific current snapshot. Run `python main.py --help` for all options.
+Snapshots are read from `data/` by default. Use `--data-dir` to select another directory and `--date YYYYMMDD` to process a specific current snapshot. Run `recent-sales --help` for all options.
 
 For release-week sales and revenue rankings, run:
 
 ```bash
-python list_daily_releases.py --window-days 30 --sales-lag 7 --num-ranks 20
+recent-sales-analysis --window-days 30 --sales-lag 7 --num-ranks 20
 ```
 
-The analysis CLI also accepts `--date YYYYMMDD`, `--data-dir`, and `--dict-filename` to configure the analysis date, snapshot directory, and appID cache path. Run `python list_daily_releases.py --help` for all options.
+The analysis CLI also accepts `--date YYYYMMDD`, `--data-dir`, and `--dict-filename` to configure the analysis date, snapshot directory, and appID cache path. Run `recent-sales-analysis --help` for all options.
+
+The script forms `python main.py` and `python list_daily_releases.py` remain available when running from a source checkout.
 
 Examples of input data, downloaded from beginning of October to end of December 2017, is available [in this repository](https://github.com/woctezuma/recent-sales-data).
 
