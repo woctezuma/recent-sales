@@ -1,17 +1,89 @@
+import copy
 import pathlib
 
 import numpy as np
 
 from list_daily_releases import get_mid_of_interval
 
-FEATURE_TITLES = (
-    "Price",
-    "Steam Score",
-    "#players",
-    "Revenue",
-    "Average playtime",
-    "Cumulated playtime",
-)
+
+def convert_price(value):
+    return float(value) / 100
+
+
+def convert_to_float(value):
+    return float(value)
+
+
+def convert_players(value):
+    return int(value)
+
+
+def convert_to_hours(value):
+    return float(value) / 60
+
+
+def convert_to_years(value):
+    return float(value) / 60 / 24 / 365.25
+
+
+FEATURE_CONFIGURATIONS = {
+    "Price": {
+        "xtitle": "Price (in USD)",
+        "feature_name": "price",
+        "upper_bound": 70,
+        "transform": convert_price,
+        "bin_list": [0.5 + i for i in range(0, 70)],
+        "major_tick_value": 10,
+        "minor_tick_value": 5,
+    },
+    "Steam Score": {
+        "xtitle": "Steam Score",
+        "feature_name": "score_rank",
+        "upper_bound": 100,
+        "transform": convert_to_float,
+        "bin_list": 20,
+        "major_tick_value": 10,
+        "minor_tick_value": 5,
+    },
+    "#players": {
+        "xtitle": "#players",
+        "feature_name": "players_forever",
+        "upper_bound": 25000,
+        "transform": convert_players,
+        "bin_list": range(0, 25000, 1000),
+        "major_tick_value": 5000,
+        "minor_tick_value": 1000,
+    },
+    "Revenue": {
+        "xtitle": "Revenue (in USD)",
+        "feature_name": "owners",
+        "upper_bound": 100000,
+        "transform": convert_to_float,
+        "bin_list": range(0, 100000, 1000),
+        "major_tick_value": 5000,
+        "minor_tick_value": 1000,
+    },
+    "Average playtime": {
+        "xtitle": "Average playtime (in hours)",
+        "feature_name": "average_forever",
+        "upper_bound": 100,
+        "transform": convert_to_hours,
+        "bin_list": 100,
+        "major_tick_value": 20,
+        "minor_tick_value": 5,
+    },
+    "Cumulated playtime": {
+        "xtitle": "Cumulated playtime (in years)",
+        "feature_name": "average_forever",
+        "upper_bound": 2000,
+        "transform": convert_to_years,
+        "bin_list": 20000,
+        "major_tick_value": 500,
+        "minor_tick_value": 100,
+    },
+}
+
+FEATURE_TITLES = tuple(FEATURE_CONFIGURATIONS)
 
 
 def parse_feature_value(value):
@@ -64,86 +136,12 @@ def prepare_display(database, dict_parameters):
 
 
 def get_display_parameters(feature_title):
-    if feature_title == "Price":
-        xtitle = feature_title + " (in USD)"
-        feature_name = feature_title.lower()
-        upper_bound = 70
+    try:
+        dict_parameters = copy.deepcopy(FEATURE_CONFIGURATIONS[feature_title])
+    except KeyError:
+        raise NotImplementedError from None
 
-        def transform(x):
-            return float(x) / 100
-
-        bin_list = [0.5 + i for i in range(0, upper_bound)]
-        major_tick_value = 10
-        minor_tick_value = 5
-    elif feature_title == "Steam Score":
-        xtitle = feature_title
-        feature_name = "score_rank"
-        upper_bound = 100
-
-        def transform(x):
-            return float(x)
-
-        bin_list = 20
-        major_tick_value = 10
-        minor_tick_value = 5
-    elif feature_title == "#players":
-        xtitle = feature_title
-        feature_name = "players_forever"
-        upper_bound = 25000
-
-        def transform(x):
-            return int(x)
-
-        bin_list = range(0, upper_bound, int(upper_bound / 25))
-        major_tick_value = 5000
-        minor_tick_value = 1000
-    elif feature_title == "Revenue":
-        xtitle = feature_title + " (in USD)"
-        feature_name = "owners"
-        upper_bound = 100000
-
-        def transform(x):
-            return float(x)
-
-        bin_list = range(0, upper_bound, 1000)
-        major_tick_value = 5000
-        minor_tick_value = 1000
-    elif feature_title == "Average playtime":
-        xtitle = feature_title + " (in hours)"
-        feature_name = "average_forever"
-        upper_bound = 100
-
-        def transform(x):
-            return float(x) / 60
-
-        bin_list = 100
-        major_tick_value = 20
-        minor_tick_value = 5
-    elif feature_title == "Cumulated playtime":
-        xtitle = feature_title + " (in years)"
-        feature_name = "average_forever"
-        upper_bound = 2000
-
-        def transform(x):
-            return float(x) / 60 / 24 / 365.25
-
-        bin_list = 20000
-        major_tick_value = 500
-        minor_tick_value = 100
-    else:
-        raise NotImplementedError
-
-    dict_parameters = {
-        "feature_title": feature_title,
-        "xtitle": xtitle,
-        "feature_name": feature_name,
-        "upper_bound": upper_bound,
-        "transform": transform,
-        "bin_list": bin_list,
-        "major_tick_value": major_tick_value,
-        "minor_tick_value": minor_tick_value,
-    }
-
+    dict_parameters["feature_title"] = feature_title
     return dict_parameters
 
 
