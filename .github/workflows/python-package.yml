@@ -24,11 +24,15 @@ jobs:
       uses: actions/setup-python@v6
       with:
         python-version: ${{ matrix.python-version }}
-    - name: Install dependencies
+    - name: Install package and test dependencies
       run: |
         python -m pip install --upgrade pip
         python -m pip install flake8 pytest pytest-cov
-        if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+        python -m pip install .
+    - name: Smoke test console scripts
+      run: |
+        recent-sales --help > /dev/null
+        recent-sales-analysis --help > /dev/null
     - name: Lint with flake8
       run: |
         # stop the build if there are Python syntax errors or undefined names
