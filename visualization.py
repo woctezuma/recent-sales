@@ -3,7 +3,7 @@ import pathlib
 
 import numpy as np
 
-from list_daily_releases import get_mid_of_interval
+from snapshots import get_mid_of_interval
 
 
 def convert_price(value):

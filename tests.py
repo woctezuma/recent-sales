@@ -1,4 +1,6 @@
+import contextlib
 import datetime
+import io
 import json
 import os
 import shutil
@@ -10,6 +12,9 @@ import steamspypi
 
 import list_daily_releases
 import main
+import release_analysis
+import release_reporting
+import snapshots
 
 DATE_FORMAT = "%Y%m%d"
 
@@ -154,6 +159,128 @@ class TempDataTestCase(unittest.TestCase):
     def tearDown(self):
         os.chdir(self.previous_dir)
         shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+
+class TestSnapshotMethods(TempDataTestCase):
+    def test_load_json_data_and_list_files(self):
+        day = date_str(0)
+        games = {"10": make_game("Alpha", "100..200", "1000")}
+        write_snapshot(self.data_dir, day, games)
+
+        self.assertEqual(list_daily_releases.load_json_data(day), games)
+        self.assertEqual(
+            list_daily_releases.list_files(self.data_dir),
+            [day + "_steamspy.json"],
+        )
+
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            missing = list_daily_releases.load_json_data(date_str(1))
+        self.assertEqual(missing, {})
+        self.assertIn("File not found:", output.getvalue())
+
+    def test_create_appid_dictionary_with_custom_data_path(self):
+        custom_dir = os.path.join(self.temp_dir, "custom")
+        os.mkdir(custom_dir)
+        day1 = date_str(10)
+        day2 = date_str(3)
+        write_snapshot(custom_dir, day1, {
+            "10": make_game("Alpha", "100..200", "1000"),
+            "20": make_game("Beta", "0..100", "500"),
+        })
+        write_snapshot(custom_dir, day2, {
+            "10": make_game("Alpha", 250, 1000),
+            "30": make_game("Gamma", "0..100", "2500"),
+        })
+        dict_filename = os.path.join(self.temp_dir, "dict_appid.txt")
+
+        D = list_daily_releases.create_appid_dictionary(dict_filename, custom_dir)
+
+        self.assertEqual(D["10"], [day1, 150, 1000, "Alpha"])
+        self.assertEqual(D["20"], [day1, 50, 500, "Beta"])
+        self.assertEqual(D["30"], [day2, 50, 2500, "Gamma"])
+        with mock.patch.object(snapshots, "load_json_data") as load_json_data:
+            cached = list_daily_releases.create_appid_dictionary(dict_filename, custom_dir)
+        load_json_data.assert_not_called()
+        self.assertEqual(cached, D)
+
+
+class TestReleaseAnalysisMethods(unittest.TestCase):
+    def test_filter_and_reverse_dictionary(self):
+        D = {
+            "10": ["20240101", 100, 1000, "Alpha"],
+            "20": ["20240102", 50, 500, "Beta"],
+            "30": ["20240103", 0, 0, "Alpha"],
+            "40": ["20240201", 10, 2000, "Gamma"],
+        }
+
+        filtered = list_daily_releases.filter_dictionary(D, "20240102", "20240103")
+        self.assertEqual(set(filtered), {"20", "30"})
+
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            reversed_D = list_daily_releases.reverse_dictionary(D)
+        self.assertEqual(reversed_D["20240101"], ["10"])
+        self.assertEqual(reversed_D["20240102"], ["20"])
+        self.assertEqual(reversed_D["20240201"], ["40"])
+        self.assertNotIn("20240103", reversed_D)
+        self.assertIn("Duplicate Alpha removed.", output.getvalue())
+
+    def test_late_snapshots_and_revenue(self):
+        D = {
+            "10": ["20240101", 100, 1000, "Alpha"],
+            "20": ["20240101", 50, 500, "Beta"],
+            "30": ["20240101", 10, 0, "Free"],
+        }
+        late_data = {
+            "10": {"owners": 150, "price": 1200},
+            "20": {"owners": 75, "price": 500},
+            "30": {"owners": 20, "price": 0},
+        }
+
+        with mock.patch.object(release_analysis, "load_json_data", return_value=late_data) as load_json_data:
+            late_D = list_daily_releases.create_appid_late_dictionary(D, 7, "custom")
+
+        load_json_data.assert_called_once_with("20240108", "custom")
+        self.assertEqual(late_D["10"], ["20240108", 150, 1200])
+        revenue_D = list_daily_releases.compute_revenue_dictionary(D, late_D, remove_F2P=True)
+        self.assertEqual(set(revenue_D), {"10", "20"})
+        self.assertEqual(revenue_D["10"], [50, 55000, "Alpha"])
+        self.assertEqual(revenue_D["20"], [25, 12500, "Beta"])
+
+
+class TestReleaseReportingMethods(unittest.TestCase):
+    def test_display_ranking(self):
+        revenue_D = {
+            "10": [50, 55000, "Alpha"],
+            "20": [100, 12500, "Beta"],
+        }
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            list_daily_releases.display_ranking(revenue_D, 7, num_ranks_to_show=1)
+
+        sold_output, profitable_output = output.getvalue().split("\nMost profitable games")
+        self.assertIn("Most sold units over the first 7 days", sold_output)
+        self.assertIn("appID: 20", sold_output)
+        self.assertNotIn("appID: 10", sold_output)
+        self.assertIn("appID: 10", profitable_output)
+        self.assertNotIn("appID: 20", profitable_output)
+
+
+class TestCompatibilityImports(unittest.TestCase):
+    def test_public_functions_are_reexported(self):
+        for name in ("create_appid_dictionary", "get_mid_of_interval", "list_files", "load_json_data"):
+            with self.subTest(module="snapshots", function=name):
+                self.assertIs(getattr(list_daily_releases, name), getattr(snapshots, name))
+
+        for name in (
+                "compute_revenue_dictionary",
+                "create_appid_late_dictionary",
+                "filter_dictionary",
+                "find_later_day",
+                "reverse_dictionary",
+        ):
+            with self.subTest(module="release_analysis", function=name):
+                self.assertIs(getattr(list_daily_releases, name), getattr(release_analysis, name))
+
+        self.assertIs(list_daily_releases.display_ranking, release_reporting.display_ranking)
 
 
 class TestListDailyReleasesMethods(TempDataTestCase):
