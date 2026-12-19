@@ -28,6 +28,22 @@ steamspypi.load()
 
 ## Usage
 
+Run the default revenue histogram for games added during the past 48 days:
+
+```bash
+python main.py
+```
+
+Select the time window and feature, and save the histogram instead of displaying it:
+
+```bash
+python main.py --window-days 30 --feature Price --output price.png
+```
+
+Use `--window-days 0` to include the whole catalog. Available features are `Revenue`, `Price`, `Steam Score`, `#players`, `Average playtime`, and `Cumulated playtime`.
+
+Snapshots are read from `data/` by default. Use `--data-dir` to select another directory and `--date YYYYMMDD` to process a specific current snapshot. Run `python main.py --help` for all options.
+
 Examples of input data, downloaded from beginning of October to end of December 2017, is available [in this repository](https://github.com/woctezuma/recent-sales-data).
 
 Output includes distribution of:

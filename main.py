@@ -1,299 +1,130 @@
-# Objective: visualize distributions of games *recently* released
-
+import argparse
 import datetime
-import pathlib
-import time
 
-import numpy as np
-import steamspypi
+from snapshots import (
+    get_current_data,
+    get_date_days_ago,
+    get_new_releases,
+    get_previous_data,
+)
+from visualization import (
+    FEATURE_TITLES,
+    display_sales,
+    get_display_parameters,
+    prepare_display,
+)
 
-from list_daily_releases import get_mid_of_interval
-
-
-def get_data_path():
-    # Data folder
-    data_path = "data/"
-    # Reference of the following line: https://stackoverflow.com/a/14364249
-    pathlib.Path(data_path).mkdir(parents=True, exist_ok=True)
-
-    return data_path
-
-
-def get_json_filename_suffixe():
-    json_filename_suffixe = "_steamspy.json"
-    return json_filename_suffixe
+DEFAULT_TIME_WINDOW_IN_DAYS = 48
+DATE_FORMAT = "%Y%m%d"
 
 
-def get_current_data(date_format='%Y%m%d'):
-    # Download current data
-
-    # Get current day as yyyymmdd format
-    current_date = time.strftime(date_format)
-
-    # Database filename
-    json_filename = current_date + get_json_filename_suffixe()
-
-    # SteamSpy's data in JSON format
-    data = steamspypi.load(get_data_path() + json_filename)
-
-    num_games = len(data.keys())
-    print("[today] #games = %d" % num_games)
-
-    return data
+def non_negative_int(value):
+    parsed_value = int(value)
+    if parsed_value < 0:
+        raise argparse.ArgumentTypeError("must be greater than or equal to zero")
+    return parsed_value
 
 
-def get_date_days_ago(days, date_format='%Y%m%d'):
-    # Compute the date corresponding to a given number of days before today
-
-    today = datetime.datetime.strptime(time.strftime(date_format), date_format)
-    date_days_ago = today - datetime.timedelta(days)
-
-    return date_days_ago.strftime(date_format)
-
-
-def get_previous_data(date_format='%Y%m%d', previous_date=None):
-    # Retrieve previous data
-
-    if previous_date is None:
-        previous_date = get_date_days_ago(48, date_format)
-
-    previous_json_filename = previous_date + get_json_filename_suffixe()
-    previous_data = steamspypi.load(get_data_path() + previous_json_filename)
-
-    num_games = len(previous_data.keys())
-    print("[previously] #games = %d" % num_games)
-
-    # Get current day as yyyymmdd format
-    current_date = time.strftime(date_format)
-
-    a = datetime.datetime.strptime(previous_date, date_format)
-    b = datetime.datetime.strptime(current_date, date_format)
-    delta = b - a
-    print("[previously] #days = %d" % delta.days)
-
-    return previous_data, delta
-
-
-def get_new_releases(data, previous_data, verbose=False):
-    # Compute the difference between the two databases
-
-    added_appids = set(data.keys()) - set(previous_data.keys())
-
-    added_data = {}
-    for appid in added_appids:
-        added_data[appid] = data[appid]
-    if verbose:
-        print(added_data)
-
-    num_games = len(added_data.keys())
-    print("[new releases] #games = %d" % num_games)
-
-    return added_data
-
-
-def prepare_display(database, dict_parameters):
-    # Read parameters from dictionary
-    feature_title = dict_parameters['feature_title']
-    feature_name = dict_parameters['feature_name']
-    transform = dict_parameters['transform']
-
-    x = []
-    dico = {}
-    for appid in database:
-        feature_value = database[appid][feature_name]
-        try:
-            feature_value = float(feature_value)
-        except ValueError:
-            feature_value = get_mid_of_interval(feature_value)
-        formatted_feature_value = transform(feature_value)
-        if feature_title == "Revenue":
-            try:
-                formatted_feature_value *= float(database[appid]["price"]) / 100
-            except TypeError:
-                formatted_feature_value = -1
-        if feature_title == "Cumulated playtime":
-            formatted_feature_value *= float(database[appid]["players_forever"])
-            formatted_feature_value = int(formatted_feature_value)
-        x.append(formatted_feature_value)
-        dico[appid] = formatted_feature_value
-
-    print('\nRanking')
-    sorted_appids = sorted(dico, key=lambda val: dico[val], reverse=True)
-    counter = 1
-    for k in sorted_appids[:10]:
-        sentence = '{:3}. appID = {:7}\t' + feature_name + ' ={:12.0f}\tname = {}'
-        print(sentence.format(counter, k, dico[k], database[k]["name"]))
-        counter += 1
-
-    return x
-
-
-def get_display_parameters(feature_title):
-    if feature_title == "Price":
-        # Price
-        xtitle = feature_title + " (in USD)"
-        feature_name = feature_title.lower()
-        upper_bound = 70
-
-        def transform(x):
-            return float(x) / 100
-
-        bin_list = [0.5 + i for i in range(0, upper_bound)]
-        major_tick_value = 10
-        minor_tick_value = 5
-    elif feature_title == "Steam Score":
-        # Steam score
-        xtitle = feature_title
-        feature_name = "score_rank"
-        upper_bound = 100
-
-        def transform(x):
-            return float(x)
-
-        bin_list = 20
-        major_tick_value = 10
-        minor_tick_value = 5
-    elif feature_title == "#players":
-        # Number of players
-        xtitle = feature_title
-        feature_name = "players_forever"
-        upper_bound = 25000
-
-        def transform(x):
-            return int(x)
-
-        bin_list = range(0, upper_bound, int(upper_bound / 25))
-        major_tick_value = 5000
-        minor_tick_value = 1000
-    elif feature_title == "Revenue":
-        # Revenue
-        xtitle = feature_title + " (in USD)"
-        feature_name = "owners"
-        upper_bound = 100000
-
-        def transform(x):
-            return float(x)
-
-        bin_list = range(0, upper_bound, 1000)
-        major_tick_value = 5000
-        minor_tick_value = 1000
-    elif feature_title == "Average playtime":
-        # Average playtime
-        xtitle = feature_title + " (in hours)"
-        feature_name = "average_forever"
-        upper_bound = 100
-
-        def transform(x):
-            return float(x) / 60
-
-        bin_list = 100
-        major_tick_value = 20
-        minor_tick_value = 5
-    elif feature_title == "Cumulated playtime":
-        # Cumulated playtime
-        xtitle = feature_title + " (in years)"
-        feature_name = "average_forever"
-        upper_bound = 2000
-
-        def transform(x):
-            return float(x) / 60 / 24 / 365.25
-
-        bin_list = 20000
-        major_tick_value = 500
-        minor_tick_value = 100
-    else:
-        raise NotImplementedError
-
-    dict_parameters = {}
-    dict_parameters['feature_title'] = feature_title
-    dict_parameters['xtitle'] = xtitle
-    dict_parameters['feature_name'] = feature_name
-    dict_parameters['upper_bound'] = upper_bound
-    dict_parameters['transform'] = transform
-    dict_parameters['bin_list'] = bin_list
-    dict_parameters['major_tick_value'] = major_tick_value
-    dict_parameters['minor_tick_value'] = minor_tick_value
-
-    return dict_parameters
-
-
-def display_sales(x, dict_parameters, title_suffixe, no_display_available):
-    # Read parameters from dictionary
-    feature_title = dict_parameters['feature_title']
-    xtitle = dict_parameters['xtitle']
-    upper_bound = dict_parameters['upper_bound']
-    bin_list = dict_parameters['bin_list']
-    major_tick_value = dict_parameters['major_tick_value']
-    minor_tick_value = dict_parameters['minor_tick_value']
-
-    # Visualize
-
-    if no_display_available:
-        import matplotlib
-
-        matplotlib.use('Agg')
-
-    import matplotlib.pyplot as plt
-
-    _, ax = plt.subplots()
-
-    # the histogram of the data
-    n, _, _ = ax.hist(x, bin_list, density=True, facecolor='g', alpha=0.75)
-    print(f'\nIntegral = {sum(n)}')
-
-    plt.xlabel(xtitle)
-    plt.ylabel('Probability')
-    plt.title(feature_title + " histogram of games" + title_suffixe)
-    # plt.text(60, .025, r'$\mu=100,\ \sigma=15$')
+def date_string(value):
     try:
-        plt.axis([0, upper_bound, 0, max(n) * 1.01])
+        datetime.datetime.strptime(value, DATE_FORMAT)
     except ValueError:
-        print(f'Upper bound = {upper_bound} ; n = {n}')
-
-    # Reference: https://stackoverflow.com/a/24953575
-    major_ticks = np.arange(0, 1 + upper_bound, major_tick_value)
-    minor_ticks = np.arange(0, 1 + upper_bound, minor_tick_value)
-    ax.set_xticks(major_ticks)
-    ax.set_xticks(minor_ticks, minor=True)
-    plt.grid(which='minor', alpha=0.2)
-    plt.grid(which='major', alpha=0.5)
-
-    plt.show()
-
-    return
+        raise argparse.ArgumentTypeError("expected a date in YYYYMMDD format") from None
+    return value
 
 
-def main(no_display_available=False):
-    only_use_recent_releases = True
+def build_argument_parser():
+    parser = argparse.ArgumentParser(
+        description="Visualize distributions of recently released Steam games.",
+    )
+    parser.add_argument(
+        "--window-days",
+        type=non_negative_int,
+        default=DEFAULT_TIME_WINDOW_IN_DAYS,
+        metavar="N",
+        help="only include games added during the past N days; use 0 for the whole catalog (default: 48)",
+    )
+    parser.add_argument(
+        "--feature",
+        dest="feature_title",
+        choices=FEATURE_TITLES,
+        default="Revenue",
+        help="feature to visualize (default: Revenue)",
+    )
+    parser.add_argument(
+        "--output",
+        help="save the histogram to this path instead of displaying it",
+    )
+    parser.add_argument(
+        "--data-dir",
+        default="data",
+        help="directory containing SteamSpy snapshots (default: data)",
+    )
+    parser.add_argument(
+        "--date",
+        dest="current_date",
+        type=date_string,
+        help="current snapshot date in YYYYMMDD format (default: today)",
+    )
+    parser.add_argument(
+        "--no-display",
+        action="store_true",
+        help="use a non-interactive matplotlib backend",
+    )
+    return parser
 
-    date_format = '%Y%m%d'
 
-    data = get_current_data(date_format)
+def main(
+        no_display_available=False,
+        time_window_in_days=DEFAULT_TIME_WINDOW_IN_DAYS,
+        feature_title="Revenue",
+        output_path=None,
+        data_dir="data",
+        current_date=None,
+):
+    if time_window_in_days < 0:
+        raise ValueError("time_window_in_days must be greater than or equal to zero")
 
-    if only_use_recent_releases:
-        # Consider games released during the past few weeks
-        time_window_in_days = 48
-        previous_date = get_date_days_ago(time_window_in_days, date_format)
-        previous_data, delta = get_previous_data(date_format, previous_date)
+    data = get_current_data(data_dir=data_dir, current_date=current_date)
 
-        added_data = get_new_releases(data, previous_data)
-
-        # Recent releases
-        database = added_data
+    if time_window_in_days > 0:
+        previous_date = get_date_days_ago(time_window_in_days, current_date=current_date)
+        previous_data, delta = get_previous_data(
+            previous_date=previous_date,
+            data_dir=data_dir,
+            current_date=current_date,
+        )
+        database = get_new_releases(data, previous_data)
         title_suffixe = " released in the past " + str(delta.days) + " days"
     else:
-        # Whole catalog
         database = data
         title_suffixe = ""
 
-    dict_parameters = get_display_parameters(feature_title='Revenue')
-
+    dict_parameters = get_display_parameters(feature_title=feature_title)
     x = prepare_display(database, dict_parameters)
-
-    display_sales(x, dict_parameters, title_suffixe, no_display_available)
+    display_sales(
+        x,
+        dict_parameters,
+        title_suffixe,
+        no_display_available,
+        output_path,
+    )
 
     return True
 
 
-if __name__ == '__main__':
-    main()
+def cli(argv=None):
+    args = build_argument_parser().parse_args(argv)
+    main(
+        no_display_available=args.no_display,
+        time_window_in_days=args.window_days,
+        feature_title=args.feature_title,
+        output_path=args.output,
+        data_dir=args.data_dir,
+        current_date=args.current_date,
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(cli())
